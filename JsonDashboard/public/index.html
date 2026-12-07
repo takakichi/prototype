@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>年度別累積データ可視化 PoC</title>
+  <link rel="stylesheet" href="./output.css" />
+  <!-- グラフライブラリ（Chart.js） -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    
+    <!-- サイドメニュー：JSON形式の切り替え -->
+    <aside class="w-full md:w-64 bg-slate-900 text-slate-100 flex-shrink-0 p-5 flex flex-col justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-wide text-white mb-1">API JSON Visualizer</h1>
+        <p class="text-xs text-slate-400 mb-6">4月〜翌3月 累積推移 PoC</p>
+
+        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+          APIスキーマ選択
+        </div>
+        <nav id="schema-menu" class="space-y-1.5">
+          <button data-schema="sales" class="menu-btn w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white transition">
+            1. 売上・粗利API (ネスト構造)
+          </button>
+          <button data-schema="users" class="menu-btn w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
+            2. 契約数API (フラット配列)
+          </button>
+          <button data-schema="tickets" class="menu-btn w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
+            3. 問い合わせ対応API (年月分離キー)
+          </button>
+        </nav>
+      </div>
+
+      <div class="mt-8 pt-4 border-t border-slate-800 text-xs text-slate-400">
+        Build: Tailwind Standalone CLI
+      </div>
+    </aside>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 p-6 md:p-8 max-w-7xl mx-auto w-full space-y-6">
+      
+      <!-- ヘッダー＆年度セレクター -->
+      <header class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 id="view-title" class="text-xl font-bold text-slate-900">売上・粗利推移</h2>
+          <p id="view-desc" class="text-sm text-slate-500 mt-0.5">WebAPIの異なるJSON構造を4月起算の累積値へ正規化して描画します</p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <label for="fiscal-year" class="text-sm font-semibold text-slate-700">対象年度:</label>
+          <select id="fiscal-year" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 px-3 py-2 font-medium">
+            <option value="2026" selected>2026年度 (2026/04 〜 2027/03)</option>
+            <option value="2025">2025年度 (2025/04 〜 2026/03)</option>
+            <option value="2024">2024年度 (2024/04 〜 2025/03)</option>
+          </select>
+        </div>
+      </header>
+
+      <!-- 折れ線グラフエリア -->
+      <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-slate-800">年度累積推移（4月〜3月 折れ線グラフ）</h3>
+          <span id="unit-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">
+            単位: 万円
+          </span>
+        </div>
+        <div class="relative h-80 w-full">
+          <canvas id="cumulativeChart"></canvas>
+        </div>
+      </section>
+
+      <!-- データテーブル＆生JSONプレビュー -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 月次・累積テーブル -->
+        <section class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-200">
+            <h3 class="text-base font-bold text-slate-800">月別・累積データ一覧</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead id="table-head" class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                <!-- JSで動的生成 -->
+              </thead>
+              <tbody id="table-body" class="divide-y divide-slate-100">
+                <!-- JSで動的生成 -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- APIレスポンスJSON確認パネル -->
+        <section class="bg-slate-900 text-slate-100 rounded-xl shadow-sm p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-200">受信JSONサンプル（該当年度）</h3>
+            <span class="text-[11px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded">Raw Payload</span>
+          </div>
+          <pre id="json-preview" class="text-xs font-mono text-emerald-400 bg-slate-950 p-3.5 rounded-lg overflow-auto max-h-96 flex-1 leading-relaxed"></pre>
+        </section>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
