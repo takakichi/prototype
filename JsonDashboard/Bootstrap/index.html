@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JSON可視化 PoCダッシュボード</title>
+  <!-- ローカル配置の Bootstrap CSS -->
+  <link rel="stylesheet" href="vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="css/custom.css">
+</head>
+<body class="bg-light">
+
+  <!-- ヘッダー -->
+  <nav class="navbar navbar-dark bg-dark shadow-sm">
+    <div class="container-fluid px-4">
+      <span class="navbar-brand mb-0 h1 fs-5">JSON可視化 PoCダッシュボード</span>
+      <span class="badge bg-secondary" id="apiEndpointBadge">API: /api/v1/sales</span>
+    </div>
+  </nav>
+
+  <div class="container-fluid">
+    <div class="row">
+      <!-- サイドバーメニュー（データ種別切替） -->
+      <nav class="col-md-3 col-lg-2 d-md-block bg-white sidebar border-end min-vh-100 py-3">
+        <div class="px-2">
+          <p class="text-muted small fw-bold text-uppercase mb-2">データ種別（JSON形式）</p>
+          <div class="list-group list-group-flush" id="menuList">
+            <button type="button" class="list-group-item list-group-item-action active rounded mb-1" data-dataset="sales">
+              売上実績データ
+            </button>
+            <button type="button" class="list-group-item list-group-item-action rounded mb-1" data-dataset="orders">
+              受注件数データ
+            </button>
+            <button type="button" class="list-group-item list-group-item-action rounded mb-1" data-dataset="overtime">
+              月次残業時間データ
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <!-- メインコンテンツエリア -->
+      <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+        <!-- タイトル・年度フィルタ行 -->
+        <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-2 mb-4 border-bottom">
+          <div>
+            <h2 class="h4 mb-1" id="pageTitle">売上実績データ</h2>
+            <p class="text-muted small mb-0" id="pageDescription">WebAPIから取得した月次売上データの年度別累計推移および明細一覧</p>
+          </div>
+          <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
+            <label for="fiscalYearSelect" class="form-label mb-0 text-nowrap fw-semibold">対象年度:</label>
+            <select id="fiscalYearSelect" class="form-select form-select-sm" style="width: 140px;">
+              <!-- JSで動的に年度オプションを生成 -->
+            </select>
+          </div>
+        </div>
+
+        <!-- サマリーカード -->
+        <div class="row g-3 mb-4">
+          <div class="col-sm-4">
+            <div class="card shadow-sm border-0">
+              <div class="card-body">
+                <div class="text-muted small">選択年度 累計値</div>
+                <div class="fs-4 fw-bold text-primary mt-1" id="summaryCumulative">-</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-sm-4">
+            <div class="card shadow-sm border-0">
+              <div class="card-body">
+                <div class="text-muted small">前年度 累計値（比較用）</div>
+                <div class="fs-4 fw-bold text-secondary mt-1" id="summaryPrevCumulative">-</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-sm-4">
+            <div class="card shadow-sm border-0">
+              <div class="card-body">
+                <div class="text-muted small">前年度比</div>
+                <div class="fs-4 fw-bold mt-1" id="summaryYoY">-</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- グラフエリア（4月〜翌3月 累計折れ線グラフ） -->
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h3 class="h6 mb-0 fw-bold">年度別累計推移（4月〜翌3月）</h3>
+            <span class="text-muted small" id="unitLabel">単位: 万円</span>
+          </div>
+          <div class="card-body">
+            <div class="chart-container">
+              <canvas id="cumulativeChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- テーブルエリア（JSON生データ変換表） -->
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h3 class="h6 mb-0 fw-bold">取得データ明細（JSON変換テーブル）</h3>
+            <span class="badge bg-light text-dark border" id="recordCountBadge">0 件</span>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-hover table-striped align-middle mb-0">
+                <thead class="table-light" id="dataTableHead">
+                  <!-- JSで動的生成 -->
+                </thead>
+                <tbody id="dataTableBody">
+                  <!-- JSで動的生成 -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ローカル配置の Bootstrap JS & Chart.js -->
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="vendor/chartjs/chart.umd.min.js"></script>
+  <script src="js/mockData.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
