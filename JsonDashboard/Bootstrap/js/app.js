@@ -5,12 +5,16 @@
   const FISCAL_MONTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3];
   const MONTH_LABELS = ["4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月", "1月", "2月", "3月"];
 
-  let currentDatasetKey = "sales";
+  // グラフ色定数
+  const COLOR_ACTUAL = "#0d6efd"; // 実績（青）
+  const COLOR_FUTURE = "#fd7e14"; // 未来（オレンジ）
+
+  let currentDatasetKey = MENU_CONFIG.defaultDatasetKey || "sales";
   let currentFiscalYear = null;
   let chartInstance = null;
 
   // DOM要素参照
-  const menuListEl = document.getElementById("menuList");
+  const sidebarAccordionEl = document.getElementById("sidebarAccordion");
   const fiscalYearSelectEl = document.getElementById("fiscalYearSelect");
   const pageTitleEl = document.getElementById("pageTitle");
   const pageDescriptionEl = document.getElementById("pageDescription");
@@ -24,8 +28,71 @@
   const dataTableBodyEl = document.getElementById("dataTableBody");
 
   /**
+   * MENU_CONFIG（JSON設定）からサイドバーのアコーディオンメニューを動的生成する
+   */
+  function renderSidebarMenu(config) {
+    sidebarAccordionEl.innerHTML = "";
+
+    config.categories.forEach((category, idx) => {
+      const collapseId = `collapse_${category.id || idx}`;
+      // デフォルト選択項目を含むカテゴリ、または defaultOpen が true のカテゴリを開く
+      const containsDefaultItem = category.items.some(
+        (item) => item.datasetKey === currentDatasetKey
+      );
+      const isOpen = Boolean(category.defaultOpen || containsDefaultItem);
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "mb-2";
+
+      // 親カテゴリボタン
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = `btn btn-toggle d-flex justify-content-between align-items-center w-100 text-start fw-semibold py-2 px-2 rounded${isOpen ? "" : " collapsed"}`;
+      toggleBtn.setAttribute("data-bs-toggle", "collapse");
+      toggleBtn.setAttribute("data-bs-target", `#${collapseId}`);
+      toggleBtn.setAttribute("aria-expanded", String(isOpen));
+      toggleBtn.setAttribute("aria-controls", collapseId);
+
+      const labelSpan = document.createElement("span");
+      labelSpan.textContent = category.label;
+
+      const iconSpan = document.createElement("span");
+      iconSpan.className = "toggle-icon";
+      iconSpan.textContent = "▼";
+
+      toggleBtn.appendChild(labelSpan);
+      toggleBtn.appendChild(iconSpan);
+
+      // サブメニュー折りたたみコンテナ
+      const collapseDiv = document.createElement("div");
+      collapseDiv.className = `collapse mt-1${isOpen ? " show" : ""}`;
+      collapseDiv.id = collapseId;
+      if (config.exclusiveAccordion) {
+        collapseDiv.setAttribute("data-bs-parent", "#sidebarAccordion");
+      }
+
+      const listGroup = document.createElement("div");
+      listGroup.className = "list-group list-group-flush ps-2 border-start ms-2";
+
+      category.items.forEach((item) => {
+        const subBtn = document.createElement("button");
+        subBtn.type = "button";
+        const isActive = item.datasetKey === currentDatasetKey;
+        subBtn.className = `list-group-item list-group-item-action rounded mb-1 py-2 small${isActive ? " active" : ""}`;
+        subBtn.dataset.dataset = item.datasetKey;
+        subBtn.textContent = item.label;
+        listGroup.appendChild(subBtn);
+      });
+
+      collapseDiv.appendChild(listGroup);
+      wrapper.appendChild(toggleBtn);
+      wrapper.appendChild(collapseDiv);
+      sidebarAccordionEl.appendChild(wrapper);
+    });
+  }
+
+  /**
    * "YYYY-MM" 文字列から年度（4月始まり）を算出する
-   * 例: "2025-03" -> 2024年度, "2025-04" -> 2025年度
    */
   function getFiscalYearFromYm(ym) {
     const [yearStr, monthStr] = ym.split("-");
@@ -53,10 +120,9 @@
   }
 
   /**
-   * 指定年度の4月〜翌3月累計配列および明細データを構築
+   * 指定年度の4月〜翌3月累計配列・実績フラグ配列および明細データを構築
    */
   function buildFiscalYearSeries(records, targetFy) {
-    // 対象年度のレコードのみ抽出し、4月〜翌3月順にソート
     const fyRecords = records
       .filter((rec) => getFiscalYearFromYm(rec.ym) === targetFy)
       .sort((a, b) => {
@@ -65,20 +131,28 @@
         return idxA - idxB;
       });
 
-    // 月ごとの単月値マップ作成
-    const monthAmountMap = new Map();
+    // 月ごとのレコードマップ作成
+    const monthRecordMap = new Map();
     fyRecords.forEach((rec) => {
-      monthAmountMap.set(getMonthFromYm(rec.ym), rec.amount);
+      monthRecordMap.set(getMonthFromYm(rec.ym), rec);
     });
 
-    // 4月〜翌3月の累計配列（データが存在しない未来月は null にして線を途切れさせる）
+    // 4月〜翌3月の累計配列と isActual フラグ配列
     let runningTotal = 0;
-    const cumulativeArray = FISCAL_MONTHS.map((month) => {
-      if (!monthAmountMap.has(month)) {
-        return null;
+    const cumulativeArray = [];
+    const actualFlags = [];
+
+    FISCAL_MONTHS.forEach((month) => {
+      if (!monthRecordMap.has(month)) {
+        cumulativeArray.push(null);
+        actualFlags.push(null);
+        return;
       }
-      runningTotal = Math.round((runningTotal + monthAmountMap.get(month)) * 100) / 100;
-      return runningTotal;
+      const rec = monthRecordMap.get(month);
+      runningTotal = Math.round((runningTotal + rec.amount) * 100) / 100;
+      cumulativeArray.push(runningTotal);
+      // isActual が未指定の場合は true（実績）として扱う
+      actualFlags.push(rec.isActual !== false);
     });
 
     // テーブル表示用に累計値を付与したレコード配列を作成
@@ -87,12 +161,14 @@
       tableRunningTotal = Math.round((tableRunningTotal + rec.amount) * 100) / 100;
       return {
         ...rec,
+        isActual: rec.isActual !== false,
         cumulative: tableRunningTotal
       };
     });
 
     return {
       cumulativeArray,
+      actualFlags,
       total: runningTotal,
       enrichedRecords
     };
@@ -146,25 +222,44 @@
 
   /**
    * Chart.js による累計折れ線グラフの描画・更新
+   * isActual === false（未来）の区間・ポイントは色と線種を変更
    */
-  function renderChart(currentFy, currentSeries, prevSeries, unit) {
+  function renderChart(currentFy, currentSeries, currentActualFlags, prevSeries, unit) {
     const ctx = document.getElementById("cumulativeChart").getContext("2d");
 
     if (chartInstance) {
       chartInstance.destroy();
     }
 
+    // ポイントごとの色配列（true: 青, false: オレンジ）
+    const pointColors = currentActualFlags.map((flag) =>
+      flag === false ? COLOR_FUTURE : COLOR_ACTUAL
+    );
+
     const datasets = [
       {
         label: `${currentFy}年度（累計）`,
         data: currentSeries,
-        borderColor: "#0d6efd",
-        backgroundColor: "rgba(13, 110, 253, 0.1)",
+        borderColor: COLOR_ACTUAL,
+        backgroundColor: "rgba(13, 110, 253, 0.08)",
         borderWidth: 3,
+        pointBackgroundColor: pointColors,
+        pointBorderColor: pointColors,
         pointRadius: 4,
         pointHoverRadius: 6,
         tension: 0.15,
-        fill: true
+        fill: true,
+        // 区間（セグメント）ごとに未来データかどうかを判定して色・線種を変更
+        segment: {
+          borderColor: (ctx) => {
+            const p1Index = ctx.p1DataIndex;
+            return currentActualFlags[p1Index] === false ? COLOR_FUTURE : COLOR_ACTUAL;
+          },
+          borderDash: (ctx) => {
+            const p1Index = ctx.p1DataIndex;
+            return currentActualFlags[p1Index] === false ? [6, 4] : undefined;
+          }
+        }
       }
     ];
 
@@ -176,7 +271,7 @@
         borderColor: "#adb5bd",
         backgroundColor: "transparent",
         borderWidth: 2,
-        borderDash: [5, 5],
+        borderDash: [4, 4],
         pointRadius: 3,
         tension: 0.15,
         fill: false
@@ -205,6 +300,12 @@
               label: (context) => {
                 const val = context.parsed.y;
                 if (val === null) return `${context.dataset.label}: データなし`;
+
+                if (context.datasetIndex === 0) {
+                  const isActual = currentActualFlags[context.dataIndex];
+                  const tag = isActual === false ? " [見込み・未来]" : " [実績]";
+                  return `${context.dataset.label}: ${formatNumber(val)} ${unit}${tag}`;
+                }
                 return `${context.dataset.label}: ${formatNumber(val)} ${unit}`;
               }
             }
@@ -230,7 +331,6 @@
    * 明細テーブルの動的レンダリング
    */
   function renderTable(columns, enrichedRecords) {
-    // ヘッダ生成
     const trHead = document.createElement("tr");
     columns.forEach((col) => {
       const th = document.createElement("th");
@@ -244,14 +344,28 @@
     dataTableHeadEl.innerHTML = "";
     dataTableHeadEl.appendChild(trHead);
 
-    // ボディ生成
     dataTableBodyEl.innerHTML = "";
     enrichedRecords.forEach((rec) => {
       const tr = document.createElement("tr");
+      if (rec.isActual === false) {
+        tr.classList.add("table-warning");
+      }
+
       columns.forEach((col) => {
         const td = document.createElement("td");
         const val = rec[col.key];
-        if (col.isNumeric) {
+
+        if (col.isActualBadge) {
+          const badge = document.createElement("span");
+          if (val === false) {
+            badge.className = "badge text-bg-warning";
+            badge.textContent = "見込み（未来）";
+          } else {
+            badge.className = "badge text-bg-primary";
+            badge.textContent = "実績";
+          }
+          td.appendChild(badge);
+        } else if (col.isNumeric) {
           td.classList.add("text-end", "font-monospace");
           td.textContent = formatNumber(val);
         } else {
@@ -270,6 +384,8 @@
    */
   function updateDashboard() {
     const dataset = MOCK_API_RESPONSES[currentDatasetKey];
+    if (!dataset) return;
+
     const { meta, records } = dataset;
 
     // ヘッダ情報更新
@@ -288,16 +404,24 @@
 
     // 各コンポーネント描画
     updateSummaryCards(currentData.total, prevData.total, meta.unit);
-    renderChart(currentFiscalYear, currentData.cumulativeArray, prevData.cumulativeArray, meta.unit);
+    renderChart(
+      currentFiscalYear,
+      currentData.cumulativeArray,
+      currentData.actualFlags,
+      prevData.cumulativeArray,
+      meta.unit
+    );
     renderTable(meta.columns, currentData.enrichedRecords);
   }
 
-  // イベントリスナー登録：メニュー切替
-  menuListEl.addEventListener("click", (e) => {
+  // イベントリスナー登録：アコーディオン内サブメニュー切替
+  sidebarAccordionEl.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-dataset]");
     if (!btn) return;
 
-    menuListEl.querySelectorAll("button").forEach((el) => el.classList.remove("active"));
+    sidebarAccordionEl
+      .querySelectorAll("button[data-dataset]")
+      .forEach((el) => el.classList.remove("active"));
     btn.classList.add("active");
 
     currentDatasetKey = btn.dataset.dataset;
@@ -310,6 +434,7 @@
     updateDashboard();
   });
 
-  // 初期表示
+  // 初期化実行
+  renderSidebarMenu(MENU_CONFIG);
   updateDashboard();
 })();
