@@ -18,7 +18,21 @@ const MENU_CONFIG = {
       items: [
         {
           datasetKey: "sales",
-          label: "売上実績データ",
+          label: "売上実績データ（全社）",
+          apiPath: "/api/v1/sales"
+        },
+        {
+          datasetKey: "sales-first",
+          baseDatasetKey: "sales",
+          department: "第一営業部",
+          label: "第一営業部",
+          apiPath: "/api/v1/sales"
+        },
+        {
+          datasetKey: "sales-second",
+          baseDatasetKey: "sales",
+          department: "第二営業部",
+          label: "第二営業部",
           apiPath: "/api/v1/sales"
         },
         {

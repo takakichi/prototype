@@ -29,6 +29,7 @@ json-dashboard-poc/
 - `exclusiveAccordion`: `true` でアコーディオン排他開閉（1つ開くと他が閉じる）、`false` で複数カテゴリ同時展開
 - `defaultDatasetKey`: 初期表示するデータセットのキー名
 - `categories`: 親カテゴリ配列（`id`, `label`, `defaultOpen`, `items`）
+- 売上データは `department` 設定により第一営業部・第二営業部へ絞り込めます。未指定の場合は全社集計として表示します。
 
 ## 2. JSONデータ仕様（実績／未来フラグ）
 
