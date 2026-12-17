@@ -77,7 +77,9 @@
 
     // モックモードが有効な場合
     if (MENU_CONFIG.useMockFallback) {
-      const mock = typeof MOCK_API_RESPONSES !== "undefined" ? MOCK_API_RESPONSES[datasetKey] : null;
+      const menuItem = findMenuItem(datasetKey);
+      const mockKey = menuItem?.baseDatasetKey || datasetKey;
+      const mock = typeof MOCK_API_RESPONSES !== "undefined" ? MOCK_API_RESPONSES[mockKey] : null;
       if (!mock) {
         throw new Error(`モックデータが見つかりません: ${datasetKey}`);
       }
@@ -218,7 +220,21 @@
 
     const monthRecordMap = new Map();
     fyRecords.forEach((rec) => {
-      monthRecordMap.set(getMonthFromYm(rec.ym), rec);
+      const month = getMonthFromYm(rec.ym);
+      if (!monthRecordMap.has(month)) {
+        monthRecordMap.set(month, {
+          amount: 0,
+          isActual: true,
+          departments: new Set(),
+          notes: [],
+          ym: rec.ym
+        });
+      }
+      const monthRecord = monthRecordMap.get(month);
+      monthRecord.amount = Math.round((monthRecord.amount + rec.amount) * 100) / 100;
+      monthRecord.isActual = monthRecord.isActual && rec.isActual !== false;
+      if (rec.department) monthRecord.departments.add(rec.department);
+      if (rec.note) monthRecord.notes.push(rec.note);
     });
 
     let runningTotal = 0;
@@ -231,18 +247,24 @@
         actualFlags.push(null);
         return;
       }
-      const rec = monthRecordMap.get(month);
-      runningTotal = Math.round((runningTotal + rec.amount) * 100) / 100;
+      const monthRecord = monthRecordMap.get(month);
+      runningTotal = Math.round((runningTotal + monthRecord.amount) * 100) / 100;
       cumulativeArray.push(runningTotal);
-      actualFlags.push(rec.isActual !== false);
+      actualFlags.push(monthRecord.isActual);
     });
 
     let tableRunningTotal = 0;
-    const enrichedRecords = fyRecords.map((rec) => {
-      tableRunningTotal = Math.round((tableRunningTotal + rec.amount) * 100) / 100;
+    const enrichedRecords = Array.from(monthRecordMap.entries())
+      .sort((a, b) => FISCAL_MONTHS.indexOf(a[0]) - FISCAL_MONTHS.indexOf(b[0]))
+      .map(([month, monthRecord]) => {
+      tableRunningTotal = Math.round((tableRunningTotal + monthRecord.amount) * 100) / 100;
+      const departments = Array.from(monthRecord.departments);
       return {
-        ...rec,
-        isActual: rec.isActual !== false,
+        ym: monthRecord.ym,
+        isActual: monthRecord.isActual,
+        department: departments.length > 0 ? departments.join("・") : "",
+        amount: monthRecord.amount,
+        note: monthRecord.notes.join(" / "),
         cumulative: tableRunningTotal
       };
     });
@@ -471,15 +493,22 @@
     try {
       const dataset = await fetchDataset(currentDatasetKey, forceReload);
       const { meta, records } = dataset;
+      const menuItem = findMenuItem(currentDatasetKey);
+      const department = menuItem?.department;
+      const visibleRecords = department
+        ? records.filter((record) => record.department === department)
+        : records;
 
       // ヘッダ情報更新
-      pageTitleEl.textContent = meta.title;
+      pageTitleEl.textContent = department
+        ? `${meta.title}（${department}）`
+        : meta.title;
       pageDescriptionEl.textContent = meta.description || "";
       apiEndpointBadgeEl.textContent = meta.endpoint || "";
       unitLabelEl.textContent = `単位: ${meta.unit || ""}`;
 
       // 年度選択肢更新
-      const availableYears = getAvailableFiscalYears(records);
+      const availableYears = getAvailableFiscalYears(visibleRecords);
       populateFiscalYearSelect(availableYears);
 
       if (currentFiscalYear === null) {
@@ -487,8 +516,8 @@
       }
 
       // 選択年度および前年度の集計
-      const currentData = buildFiscalYearSeries(records, currentFiscalYear);
-      const prevData = buildFiscalYearSeries(records, currentFiscalYear - 1);
+      const currentData = buildFiscalYearSeries(visibleRecords, currentFiscalYear);
+      const prevData = buildFiscalYearSeries(visibleRecords, currentFiscalYear - 1);
 
       // 各コンポーネント描画
       updateSummaryCards(currentData.total, prevData.total, meta.unit || "");
